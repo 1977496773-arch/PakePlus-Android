@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>五子棋 · Gomoku (带音效)</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    color: #f1f5f9;
+  }
+  /* ============ 登录/注册 ============ */
+  .auth-box {
+    width: 380px;
+    background: rgba(15,23,42,0.9);
+    padding: 40px 32px;
+    border-radius: 16px;
+    box-shadow: 0 25px 50px rgba(0,0,0,0.4);
+    backdrop-filter: blur(10px);
+  }
+  .auth-box h1 {
+    text-align: center; font-size: 32px; margin-bottom: 8px;
+    background: linear-gradient(90deg,#fbbf24,#f59e0b);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  }
+  .auth-box .sub { text-align:center; color:#94a3b8; font-size:14px; margin-bottom: 28px; }
+  .auth-box input {
+    width: 100%; padding: 14px 16px; margin-bottom: 14px;
+    background: #1e293b; border: 1px solid #334155;
+    border-radius: 8px; color: #f1f5f9; font-size: 15px;
+    outline: none; transition: all 0.2s;
+  }
+  .auth-box input:focus { border-color: #fbbf24; box-shadow: 0 0 0 3px rgba(251,191,36,0.15); }
+  .auth-box button {
+    width: 100%; padding: 14px;
+    background: linear-gradient(90deg,#fbbf24,#f59e0b);
+    color: #1e293b; font-weight: bold; font-size: 16px;
+    border: none; border-radius: 8px; cursor: pointer;
+  }
+  .auth-box button:active { transform: scale(0.98); }
+  .auth-box button.secondary {
+    background: transparent; border: 1px solid #475569;
+    color: #94a3b8; margin-top: 10px;
+  }
+  .auth-box .msg { padding: 10px; border-radius: 6px; margin-bottom: 14px; font-size: 13px; text-align: center; }
+  .auth-box .msg.err  { background: rgba(239,68,68,0.15); color: #fca5a5; }
+  .auth-box .msg.ok   { background: rgba(34,197,94,0.15);  color: #86efac; }
+
+  /* ============ 主界面 ============ */
+  .app { display: none; width: 100%; max-width: 900px; padding: 20px; }
+  .app.show { display: block; }
+
+  .topbar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 16px 20px; background: rgba(15,23,42,0.8);
+    border-radius: 12px; margin-bottom: 16px;
+  }
+  .topbar .user { font-weight: bold; color: #fbbf24; font-size: 18px; }
+  .topbar .stats { font-size: 12px; color: #94a3b8; margin-top: 4px; }
+  .topbar .right { display: flex; align-items: center; gap: 10px; }
+  .topbar button {
+    padding: 8px 18px; background: #475569; color: #f1f5f9;
+    border: none; border-radius: 6px; cursor: pointer; font-size: 14px;
+  }
+  .topbar button:hover { background: #64748b; }
+
+  /* 音量按钮 */
+  .vol-btn {
+    width: 40px; height: 40px; padding: 0 !important;
+    font-size: 20px !important; line-height: 1;
+  }
+
+  .main { display: grid; grid-template-columns: 1fr 220px; gap: 16px; }
+  @media (max-width: 700px) { .main { grid-template-columns: 1fr; } }
+
+  .board-wrap {
+    background: rgba(15,23,42,0.8); border-radius: 12px;
+    padding: 16px; display: flex; flex-direction: column; align-items: center;
+  }
+  .board-wrap canvas {
+    background: #deb887; border-radius: 6px; cursor: pointer;
+    max-width: 100%; touch-action: manipulation;
+  }
+
+  .side { display: flex; flex-direction: column; gap: 12px; }
+  .card { background: rgba(15,23,42,0.8); border-radius: 12px; padding: 18px; }
+  .card h3 { font-size: 14px; color: #94a3b8; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 2px; }
+  .card .status { text-align: center; padding: 12px; background: #1e293b; border-radius: 8px; font-weight: bold; font-size: 16px; }
+  .card .status.black::before, .card .status.white::before {
+    content: ''; display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+    vertical-align: middle; margin-right: 6px; border: 1px solid #666;
+  }
+  .card .status.black::before { background: #111; }
+  .card .status.white::before { background: #f1f5f9; }
+  .card .status.win { color: #fbbf24; animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.05)} }
+
+  .card .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .card button {
+    padding: 10px; background: #334155; color: #f1f5f9;
+    border: none; border-radius: 6px; cursor: pointer; font-size: 14px;
+  }
+  .card button:hover { background: #475569; }
+  .card button.primary { background: linear-gradient(90deg,#fbbf24,#f59e0b); color: #1e293b; font-weight: bold; }
+  .card button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .select-row { margin-bottom: 10px; }
+  .select-row label { font-size: 13px; color: #94a3b8; display:block; margin-bottom:6px; }
+  .select-row select {
+    width: 100%; padding: 10px; background: #1e293b; color: #f1f5f9;
+    border: 1px solid #334155; border-radius: 6px; font-size: 14px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<!-- ========== 登录注册 ========== -->
+<div class="auth-box" id="authBox">
+  <h1>⚫⚪ 五子棋</h1>
+  <p class="sub">Gomoku · 人机对决</p>
+  <div class="msg" id="authMsg" style="display:none"></div>
+  <input id="acc" type="text" placeholder="账号" autocomplete="off">
+  <input id="pwd" type="password" placeholder="密码">
+  <button id="btnLogin">登 录</button>
+  <button class="secondary" id="btnRegister">注 册 新 账 号</button>
+</div>
+
+<!-- ========== 游戏主界面 ========== -->
+<div class="app" id="app">
+  <div class="topbar">
+    <div>
+      <div class="user" id="topUser">玩家</div>
+      <div class="stats" id="topStats">胜 0 · 负 0 · 和 0</div>
+    </div>
+    <div class="right">
+      <button class="vol-btn" id="btnVol" title="静音切换">🔊</button>
+      <button id="btnLogout">退出</button>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="board-wrap">
+      <canvas id="board" width="560" height="560"></canvas>
+    </div>
+    <div class="side">
+      <div class="card">
+        <h3>对局状态</h3>
+        <div class="status black" id="status">黑方（你）回合</div>
+      </div>
+      <div class="card">
+        <h3>设置</h3>
+        <div class="select-row">
+          <label>AI 难度</label>
+          <select id="aiLevel">
+            <option value="1">简单</option>
+            <option value="2" selected>普通</option>
+            <option value="3">困难</option>
+          </select>
+        </div>
+        <div class="select-row">
+          <label>你的颜色</label>
+          <select id="myColor">
+            <option value="black" selected>黑方（先手）</option>
+            <option value="white">白方（后手）</option>
+          </select>
+        </div>
+      </div>
+      <div class="card">
+        <h3>操作</h3>
+        <div class="btn-grid">
+          <button class="primary" id="btnNew">新 开 局</button>
+          <button id="btnUndo">悔 棋</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// =====================================================
+// 🎵 音效系统 —— 纯 Web Audio API 合成，零外部依赖
+// =====================================================
+const Sound = (() => {
+  let ctx = null;
+  let muted = false;
+  let bgGain = null, bgSource = null;
+  let bgPlaying = false;
+
+  function init() {
+    if (ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+  }
+
+  // 通用音符播放
+  function beep(freq, duration, type='sine', vol=0.3, delay=0) {
+    if (muted || !ctx) return;
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(vol, t + 0.01);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.start(t); osc.stop(t + duration);
+  }
+
+  // ---- 具体音效 ----
+
+  // 落子：清脆的 "嗒"
+  function placeStone() {
+    init();
+    // 模拟棋子落在木板上：短促高频 + 低频木头共鸣
+    beep(800, 0.05, 'triangle', 0.25);
+    beep(200, 0.08, 'sine',     0.2,     0.02);
+  }
+
+  // 点击按钮
+  function click() {
+    init();
+    beep(600, 0.05, 'square', 0.15);
+  }
+
+  // 成功（注册成功/登录成功）
+  function success() {
+    init();
+    beep(523, 0.1, 'triangle', 0.25, 0);  // C5
+    beep(659, 0.1, 'triangle', 0.25, 0.1); // E5
+    beep(784, 0.15,'triangle', 0.25, 0.2); // G5
+  }
+
+  // 错误（登录失败/密码错）
+  function error() {
+    init();
+    beep(200, 0.15, 'sawtooth', 0.2);
+    beep(150, 0.2,  'sawtooth', 0.2, 0.1);
+  }
+
+  // AI 落子（更低沉）
+  function aiPlace() {
+    init();
+    beep(500, 0.06, 'triangle', 0.2);
+    beep(150, 0.1,  'sine',     0.15, 0.03);
+  }
+
+  // 悔棋
+  function undo() {
+    init();
+    beep(440, 0.08, 'sine', 0.2);
+    beep(330, 0.1,  'sine', 0.2, 0.08);
+  }
+
+  // 胜利：短旋律 🎵
+  function win() {
+    init();
+    // C E G C 上行
+    const notes = [523, 659, 784, 1047];
+    notes.forEach((n, i) => beep(n, 0.18, 'triangle', 0.3, i * 0.14));
+    // 最后加个和弦
+    setTimeout(() => {
+      beep(523, 0.5, 'sine', 0.25);
+      beep(659, 0.5, 'sine', 0.2, 0.02);
+      beep(784, 0.5, 'sine', 0.2, 0.04);
+    }, 600);
+  }
+
+  // 失败
+  function lose() {
+    init();
+    const notes = [392, 330, 262, 196]; // G E C G(低)
+    notes.forEach((n, i) => beep(n, 0.2, 'sawtooth', 0.2, i * 0.15));
+  }
+
+  // 平局
+  function draw() {
+    init();
+    beep(500, 0.2, 'triangle', 0.25);
+    beep(400, 0.2, 'triangle', 0.25, 0.2);
+  }
+
+  // ---- 背景音（轻柔古风循环） ----
+  function startBg() {
+    if (bgPlaying || muted || !init()) return;
+    // 简单持续音：低频 pad
+    bgGain = ctx.createGain();
+    bgGain.gain.value = 0.04;
+    bgGain.connect(ctx.destination);
+
+    bgSource = ctx.createOscillator();
+    bgSource.type = 'sine';
+    bgSource.frequency.value = 110; // A2 低音
+    bgSource.connect(bgGain);
+    bgSource.start();
+
+    bgPlaying = true;
+  }
+  function stopBg() {
+    if (bgSource) { try { bgSource.stop(); } catch(e){} bgSource.disconnect(); bgSource=null; }
+    if (bgGain) { bgGain.disconnect(); bgGain=null; }
+    bgPlaying = false;
+  }
+
+  // ---- 静音切换 ----
+  function toggleMute() {
+    muted = !muted;
+    if (muted) stopBg();
+    return muted;
+  }
+  function isMuted() { return muted; }
+
+  // 页面第一次点击时启动 AudioContext（浏览器自动播放策略要求）
+  document.addEventListener('click', () => {
+    init();
+    if (!muted && !bgPlaying) startBg();
+  }, { once: false });
+
+  return { placeStone, click, success, error, aiPlace, undo, win, lose, draw, toggleMute, isMuted };
+})();
+
+// =====================================================
+// 账号系统
+// =====================================================
+const AUTH_KEY = 'gomoku_accounts';
+const LOGIN_KEY = 'gomoku_current';
+
+function getAccounts() { try { return JSON.parse(localStorage.getItem(AUTH_KEY)) || {}; } catch { return {}; } }
+function saveAccounts(a) { localStorage.setItem(AUTH_KEY, JSON.stringify(a)); }
+
+function register(user, pass) {
+  user = user.trim();
+  if (!user || !pass) return '账号密码不能为空';
+  if (user.length < 2) return '账号至少 2 位';
+  if (pass.length < 4) return '密码至少 4 位';
+  const acc = getAccounts();
+  if (acc[user]) return '账号已存在';
+  acc[user] = { pass, stats: { win:0, lose:0, draw:0 } };
+  saveAccounts(acc);
+  return null;
+}
+function login(user, pass) {
+  user = user.trim();
+  const acc = getAccounts();
+  if (!acc[user]) return '账号不存在';
+  if (acc[user].pass !== pass) return '密码错误';
+  localStorage.setItem(LOGIN_KEY, user);
+  return null;
+}
+function logout() { localStorage.removeItem(LOGIN_KEY); }
+function currentUser() { return localStorage.getItem(LOGIN_KEY) || null; }
+function addStat(user, result) {
+  const acc = getAccounts();
+  if (acc[user] && acc[user].stats[result] !== undefined) {
+    acc[user].stats[result]++; saveAccounts(acc);
+  }
+}
+function getStat(user) { return getAccounts()[user]?.stats || { win:0, lose:0, draw:0 }; }
+
+// =====================================================
+// UI 切换
+// =====================================================
+const authBox = document.getElementById('authBox');
+const app = document.getElementById('app');
+const authMsg = document.getElementById('authMsg');
+const topUser = document.getElementById('topUser');
+const topStats = document.getElementById('topStats');
+const btnVol = document.getElementById('btnVol');
+
+function showMsg(type, text) {
+  authMsg.className = 'msg ' + type;
+  authMsg.textContent = text;
+  authMsg.style.display = 'block';
+}
+
+document.getElementById('btnLogin').onclick = () => {
+  const u = document.getElementById('acc').value;
+  const p = document.getElementById('pwd').value;
+  const err = login(u, p);
+  if (err) { Sound.error(); return showMsg('err', err); }
+  Sound.success();
+  enterApp(u);
+};
+document.getElementById('btnRegister').onclick = () => {
+  const u = document.getElementById('acc').value;
+  const p = document.getElementById('pwd').value;
+  const err = register(u, p);
+  if (err) { Sound.error(); return showMsg('err', err); }
+  Sound.success();
+  showMsg('ok', '注册成功，请登录');
+};
+document.getElementById('btnLogout').onclick = () => {
+  if (!confirm('确定退出登录？')) return;
+  logout();
+  Sound.click();
+  app.classList.remove('show');
+  authBox.style.display = 'block';
+  game.over = true;
+};
+
+document.getElementById('pwd').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btnLogin').click(); });
+
+// 音量按钮
+btnVol.onclick = () => {
+  const m = Sound.toggleMute();
+  btnVol.textContent = m ? '🔇' : '🔊';
+};
+
+function enterApp(user) {
+  authBox.style.display = 'none';
+  app.classList.add('show');
+  topUser.textContent = '👤 ' + user;
+  const s = getStat(user);
+  topStats.textContent = `胜 ${s.win} · 负 ${s.lose} · 和 ${s.draw}`;
+  Sound.init && Sound.init();
+  Sound.startBg && Sound.startBg();
+  startNewGame();
+}
+
+if (currentUser()) enterApp(currentUser());
+
+// =====================================================
+// 棋盘 & 游戏逻辑
+// =====================================================
+const canvas = document.getElementById('board');
+const ctx = canvas.getContext('2d');
+const STATUS = document.getElementById('status');
+
+const SIZE = 15;
+const PADDING = 30;
+const CELL = (canvas.width - PADDING * 2) / (SIZE - 1);
+const BLACK = 1, WHITE = 2;
+
+const game = {
+  board: [], history: [], turn: BLACK, myColor: BLACK,
+  over: false, overReason: '', lastMove: null, waiting: false,
+};
+
+function initBoard() {
+  game.board = Array.from({length: SIZE}, () => Array(SIZE).fill(0));
+  game.history = []; game.turn = BLACK;
+  game.over = false; game.overReason = ''; game.lastMove = null;
+  game.waiting = false;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = '#deb887';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(0,0,0,0.04)';
+  for (let i = 0; i < 10; i++) ctx.fillRect(0, Math.random() * canvas.height, canvas.width, 2);
+
+  ctx.strokeStyle = '#5a4a38'; ctx.lineWidth = 1;
+  for (let i = 0; i < SIZE; i++) {
+    const p = PADDING + i * CELL;
+    ctx.beginPath();
+    ctx.moveTo(PADDING, p); ctx.lineTo(PADDING + (SIZE-1)*CELL, p);
+    ctx.moveTo(p, PADDING); ctx.lineTo(p, PADDING + (SIZE-1)*CELL);
+    ctx.stroke();
+  }
+  const stars = [[3,3],[3,11],[11,3],[11,11],[7,7]];
+  ctx.fillStyle = '#5a4a38';
+  for (const [x,y] of stars) {
+    ctx.beginPath();
+    ctx.arc(PADDING + x*CELL, PADDING + y*CELL, 3.5, 0, Math.PI*2);
+    ctx.fill();
+  }
+  for (let x = 0; x < SIZE; x++)
+    for (let y = 0; y < SIZE; y++)
+      if (game.board[x][y]) drawStone(x, y, game.board[x][y]);
+
+  if (game.lastMove) {
+    const { x, y } = game.lastMove;
+    ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(PADDING + x*CELL, PADDING + y*CELL, CELL*0.25, 0, Math.PI*2);
+    ctx.stroke();
+  }
+  if (game.winLine) {
+    ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(PADDING + game.winLine[0].x*CELL, PADDING + game.winLine[0].y*CELL);
+    ctx.lineTo(PADDING + game.winLine[1].x*CELL, PADDING + game.winLine[1].y*CELL);
+    ctx.stroke();
+  }
+}
+
+function drawStone(x, y, color) {
+  const cx = PADDING + x*CELL, cy = PADDING + y*CELL, r = CELL*0.42;
+  const grad = ctx.createRadialGradient(cx-r*0.3, cy-r*0.3, 2, cx, cy, r);
+  if (color === BLACK) { grad.addColorStop(0, '#4a4a4a'); grad.addColorStop(1, '#000'); }
+  else { grad.addColorStop(0, '#fff'); grad.addColorStop(1, '#c0c0c0'); }
+  ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
+  ctx.strokeStyle = color === BLACK ? '#000' : '#888'; ctx.lineWidth = 1; ctx.stroke();
+}
+
+function updateStatus() {
+  if (game.over) { STATUS.classList.add('win'); STATUS.textContent = game.overReason; return; }
+  STATUS.classList.remove('win');
+  const who = game.turn === BLACK ? '黑方' : '白方';
+  const side = (game.turn === game.myColor) ? '（你）' : '（AI）';
+  STATUS.className = 'status ' + (game.turn === BLACK ? 'black' : 'white');
+  STATUS.textContent = who + side + ' 回合';
+}
+
+const DIRS = [[1,0],[0,1],[1,1],[1,-1]];
+function checkWin(x, y, color) {
+  for (const [dx,dy] of DIRS) {
+    let count = 1, a = {x,y}, b = {x,y};
+    for (let i = 1; i < 5; i++) {
+      const nx = x+dx*i, ny = y+dy*i;
+      if (nx<0||nx>=SIZE||ny<0||ny>=SIZE||game.board[nx][ny]!==color) break;
+      a = {x:nx, y:ny}; count++;
+    }
+    for (let i = 1; i < 5; i++) {
+      const nx = x-dx*i, ny = y-dy*i;
+      if (nx<0||nx>=SIZE||ny<0||ny>=SIZE||game.board[nx][ny]!==color) break;
+      b = {x:nx, y:ny}; count++;
+    }
+    if (count >= 5) return [a, b];
+  }
+  return null;
+}
+function isBoardFull() {
+  for (let x = 0; x < SIZE; x++)
+    for (let y = 0; y < SIZE; y++)
+      if (!game.board[x][y]) return false;
+  return true;
+}
+
+function place(x, y, color, isAI=false) {
+  game.board[x][y] = color;
+  game.history.push({x, y, color});
+  game.lastMove = {x, y};
+  game.turn = color === BLACK ? WHITE : BLACK;
+  draw();
+
+  // 🔊 落子音效
+  if (isAI) Sound.aiPlace(); else Sound.placeStone();
+
+  const winLine = checkWin(x, y, color);
+  if (winLine) {
+    game.winLine = winLine;
+    game.over = true;
+    if (color === game.myColor) {
+      game.overReason = '🎉 你赢了！';
+      if (currentUser()) addStat(currentUser(), 'win');
+      Sound.win();
+    } else {
+      game.overReason = '💀 AI 赢了！';
+      if (currentUser()) addStat(currentUser(), 'lose');
+      Sound.lose();
+    }
+    refreshStats(); updateStatus(); return;
+  }
+  if (isBoardFull()) {
+    game.over = true;
+    game.overReason = '🤝 和棋！';
+    if (currentUser()) addStat(currentUser(), 'draw');
+    Sound.draw();
+    refreshStats(); updateStatus(); return;
+  }
+  updateStatus();
+
+  if (!game.over && game.turn !== game.myColor) {
+    game.waiting = true;
+    setTimeout(aiMove, 250);
+  }
+}
+
+function refreshStats() {
+  if (!currentUser()) return;
+  const s = getStat(currentUser());
+  topStats.textContent = `胜 ${s.win} · 负 ${s.lose} · 和 ${s.draw}`;
+}
+
+canvas.addEventListener('click', e => {
+  if (game.over || game.waiting) return;
+  if (game.turn !== game.myColor) return;
+  const rect = canvas.getBoundingClientRect();
+  const cx = (e.clientX - rect.left) * (canvas.width / rect.width);
+  const cy = (e.clientY - rect.top) * (canvas.height / rect.height);
+  const x = Math.round((cx - PADDING) / CELL);
+  const y = Math.round((cy - PADDING) / CELL);
+  if (x<0||x>=SIZE||y<0||y>=SIZE||game.board[x][y]) return;
+  place(x, y, game.myColor, false);
+});
+
+// =====================================================
+// AI
+// =====================================================
+const SCORES = {
+  FIVE: 100000, OPEN_FOUR: 10000, FOUR: 1000,
+  OPEN_THREE: 1000, THREE: 100, OPEN_TWO: 100, TWO: 10, ONE: 1,
+};
+function evalPoint(x, y, color) {
+  let total = 0;
+  for (const [dx,dy] of DIRS) {
+    let count = 1, openA = false, openB = false, i = 1;
+    while (true) {
+      const nx = x+dx*i, ny = y+dy*i;
+      if (nx<0||nx>=SIZE||ny<0||ny>=SIZE) break;
+      if (game.board[nx][ny] === color) { count++; i++; continue; }
+      if (game.board[nx][ny] === 0) openA = true; break;
+    }
+    i = 1;
+    while (true) {
+      const nx = x-dx*i, ny = y-dy*i;
+      if (nx<0||nx>=SIZE||ny<0||ny>=SIZE) break;
+      if (game.board[nx][ny] === color) { count++; i++; continue; }
+      if (game.board[nx][ny] === 0) openB = true; break;
+    }
+    total += shapeScore(count, openA && openB, openA || openB);
+  }
+  return total;
+}
+function shapeScore(c, both, one) {
+  if (c >= 5) return SCORES.FIVE;
+  if (c === 4) return both ? SCORES.OPEN_FOUR : (one ? SCORES.FOUR : 0);
+  if (c === 3) return both ? SCORES.OPEN_THREE : (one ? SCORES.THREE : 0);
+  if (c === 2) return both ? SCORES.OPEN_TWO : (one ? SCORES.TWO : 0);
+  if (c === 1 && one) return SCORES.ONE;
+  return 0;
+}
+
+function aiMove() {
+  const ai = game.myColor === BLACK ? WHITE : BLACK;
+  const level = +document.getElementById('aiLevel').value;
+
+  if (game.history.length === 0) { game.waiting = false; return place(7, 7, ai, true); }
+  if (game.history.length === 1) {
+    const m = game.history[0];
+    const nx = Math.max(0, Math.min(SIZE-1, m.x + (Math.random()<0.5?1:-1)));
+    const ny = Math.max(0, Math.min(SIZE-1, m.y + (Math.random()<0.5?1:-1)));
+    game.waiting = false;
+    return place(nx, ny, ai, true);
+  }
+
+  const candidates = new Set();
+  for (let x = 0; x < SIZE; x++)
+    for (let y = 0; y < SIZE; y++) {
+      if (game.board[x][y]) {
+        for (let dx=-2; dx<=2; dx++)
+          for (let dy=-2; dy<=2; dy++) {
+            const nx = x+dx, ny = y+dy;
+            if (nx>=0&&nx<SIZE&&ny>=0&&ny<SIZE&&!game.board[nx][ny])
+              candidates.add(nx*SIZE+ny);
+          }
+      }
+    }
+
+  let best = null, bestScore = -Infinity;
+  for (const v of candidates) {
+    const x = Math.floor(v/SIZE), y = v%SIZE;
+    const attack = evalPoint(x, y, ai);
+    const defense = evalPoint(x, y, game.myColor);
+    let score;
+    if (level === 1) score = attack * 1.0 + defense * 0.3 + Math.random() * 50;
+    else if (level === 2) score = attack * 1.0 + defense * 0.8 + Math.random() * 10;
+    else {
+      score = attack * 1.0 + defense * 1.0;
+      if (attack >= SCORES.FIVE) score += 1e9;
+      if (defense >= SCORES.FIVE) score += 1e8;
+      if (attack >= SCORES.OPEN_FOUR) score += 1e7;
+      if (defense >= SCORES.OPEN_FOUR) score += 1e6;
+    }
+    if (score > bestScore) { bestScore = score; best = {x, y}; }
+  }
+  game.waiting = false;
+  if (best) place(best.x, best.y, ai, true);
+}
+
+// =====================================================
+// 按钮
+// =====================================================
+document.getElementById('btnNew').onclick = () => { Sound.click(); startNewGame(); };
+document.getElementById('btnUndo').onclick = undo;
+document.getElementById('myColor').onchange = startNewGame;
+document.getElementById('aiLevel').onchange = startNewGame;
+
+function startNewGame() {
+  initBoard();
+  game.winLine = null;
+  game.myColor = document.getElementById('myColor').value === 'black' ? BLACK : WHITE;
+  draw(); updateStatus();
+  if (game.myColor === WHITE) { game.waiting = true; setTimeout(aiMove, 300); }
+}
+
+function undo() {
+  if (game.waiting) return;
+  if (game.history.length < 2) { alert('还没棋可悔'); return; }
+  Sound.undo();
+  for (let i = 0; i < 2; i++) {
+    const last = game.history.pop();
+    if (!last) break;
+    game.board[last.x][last.y] = 0;
+  }
+  game.over = false; game.winLine = null;
+  game.lastMove = game.history.length > 0 ? game.history[game.history.length - 1] : null;
+  game.turn = game.myColor;
+  draw(); updateStatus();
+}
+
+if (!currentUser()) authBox.style.display = 'block';
+</script>
+</body>
+</html>
